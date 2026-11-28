@@ -47,14 +47,18 @@ def build_index(records, key):
     """
     index = {}
     duplicates = []
-    seen = [] 
+    seen_duplicates = set()
+
     for record in records:
         value = record[key]
-        if value in seen:
-            duplicates.append(value)
-        else:
-            seen.append(value)
+        if value not in index:
+            # They preserve the original record instead of overwriting it.
             index[value] = record
+        elif value not in seen_duplicates:
+            # If we see a duplicate for the first time, add it to duplicates.
+            duplicates.append(value)
+            seen_duplicates.add(value)
+
     return index, duplicates
 
 
@@ -124,18 +128,59 @@ class MinHeap:
 
     def push(self, priority, item):
         """Add an item. Append at the end, then 'bubble up'. O(log n)."""
-        raise NotImplementedError("Part 3: MinHeap.push")
+        # A distinctive insertion counter that prevents comparisons between items.
+        entry = (priority, self._count, item)
+        self._count += 1
+        self._a.append(entry)
+
+        i = len(self._a) - 1
+        while i > 0:
+            parent = (i - 1) // 2
+            if self._a[parent][:2] <= self._a[i][:2]:  # Compare (priority, counter)
+                break
+            self._a[parent], self._a[i] = self._a[i], self._a[parent]
+            i = parent
 
     def peek(self):
         """Return (priority, item) with the smallest priority without removing it.
         Raise IndexError if the heap is empty. O(1)."""
-        raise NotImplementedError("Part 3: MinHeap.peek")
+        if not self._a:
+            raise IndexError("peek from an empty heap")
+        priority, _, item = self._a[0]
+        return priority, item
 
     def pop(self):
         """Remove and return (priority, item) with the smallest priority.
         Move the last entry to the top, then 'bubble down'.
         Raise IndexError if the heap is empty. O(log n)."""
-        raise NotImplementedError("Part 3: MinHeap.pop")
+        if not self._a:
+            raise IndexError("pop from an empty heap")
+
+        priority, _, item = self._a[0]
+        last = self._a.pop()  # Remove the last item
+
+        if self._a:
+            self._a[0] = last # Move the last item to the root
+            i = 0
+            size = len(self._a)
+
+            #Swap with the smaller child until the heap property is restored
+            while True:
+                smallest = i
+                left = 2 * i + 1
+                right = 2 * i + 2
+
+                if left < size and self._a[left][:2] < self._a[smallest][:2]:
+                    smallest = left
+                if right < size and self._a[right][:2] < self._a[smallest][:2]:
+                    smallest = right
+                if smallest == i:
+                    break
+
+                self._a[i], self._a[smallest] = self._a[smallest], self._a[i]
+                i = smallest
+
+        return priority, item
 
 
 # =====================================================================
@@ -172,7 +217,33 @@ def dp_select(items, capacity):
     Return (chosen_ids, total_value, total_weight). chosen_ids in the same order
     as the items list. Target: O(n * capacity) time.
     """
-    raise NotImplementedError("Part 5: dp_select")
+    n = len(items)
+    best = [[0] * (capacity + 1) for _ in range(n + 1)]
+
+    for i in range(1, n + 1):
+        item = items[i - 1]
+        w, v = item["weight"], item["value"]
+
+        for c in range(capacity + 1):
+            # Compare skipping this item vs taking it (if it fits)
+            best[i][c] = best[i - 1][c]  # Skip item
+            if w <= c:
+                best[i][c] = max(best[i][c], best[i - 1][c - w] + v)  # Take item
+
+    chosen_ids = []
+    total_weight = 0
+    c = capacity
+
+    # walk back to reconstruct the chosen items. Skip tiles.
+    for i in range(n, 0, -1):
+        if best[i][c] != best[i - 1][c]:  # This item was taken
+            item = items[i - 1]
+            chosen_ids.append(item["id"])
+            total_weight += item["weight"]
+            c -= item["weight"]
+
+    chosen_ids.reverse()  # Reverse to maintain original order
+    return chosen_ids, best[n][capacity], total_weight
 
 
 # =====================================================================
@@ -240,7 +311,35 @@ def kmp_search(text, pattern):
     2) scan the text once, never moving backwards in the text
     Target: O(n + m).  Do not use str.find, str.index, `in` on strings, or re.
     """
-    raise NotImplementedError("Part 7: kmp_search")
+    if not pattern:
+        return []
+
+    fail = [0] * len(pattern)
+    length = 0 # length of the previous longest prefix suffix
+
+    # Build the longest-prefix/suffix table (failure function)
+    for i in range(1, len(pattern)):
+        while length > 0 and pattern[i] != pattern[length]:
+            length = fail[length - 1]
+        if pattern[i] == pattern[length]:
+            length += 1
+        fail[i] = length
+
+    matches = []
+    j = 0 # index for pattern
+
+    # Scan the text without moving backwards
+    for i, char in enumerate(text):
+        while j > 0 and char != pattern[j]:
+            j = fail[j - 1]
+        if char == pattern[j]:
+            j += 1
+
+        if j == len(pattern):
+            matches.append(i - len(pattern) + 1)
+            j = fail[j - 1] # Prepare for the next potential match
+
+    return matches
 
 
 # =====================================================================
