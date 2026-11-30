@@ -270,7 +270,10 @@ def dp_select(items, capacity):
 
     chosen_ids.reverse()  # Reverse to maintain original order
     return chosen_ids, best[n][capacity], total_weight
+<<<<<<< HEAD
 
+=======
+>>>>>>> origin/main
 
 
 # =====================================================================
