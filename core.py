@@ -47,14 +47,18 @@ def build_index(records, key):
     """
     index = {}
     duplicates = []
-    seen = [] 
+    seen_duplicates = set()
+
     for record in records:
         value = record[key]
-        if value in seen:
-            duplicates.append(value)
-        else:
-            seen.append(value)
+        if value not in index:
+            # They preserve the original record instead of overwriting it.
             index[value] = record
+        elif value not in seen_duplicates:
+            # If we see a duplicate for the first time, add it to duplicates.
+            duplicates.append(value)
+            seen_duplicates.add(value)
+
     return index, duplicates
 
 
@@ -71,23 +75,30 @@ def merge_sort(items, key=lambda x: x):
               (when the keys are equal, take from the LEFT half -> stable)
     Target: O(n log n).
     """
+
+    def merge(left_sorted, right_sorted, key):
+
+        merged = []
+        left_index = right_index = 0  
+        while left_index < len(left_sorted) and right_index < len(right_sorted):
+            if key(left_sorted[left_index]) <= key(right_sorted[right_index]):
+                merged.append(left_sorted[left_index])
+                left_index += 1
+            else:
+                merged.append(right_sorted[right_index])
+                right_index += 1
+        merged.extend(left_sorted[left_index:])
+        merged.extend(right_sorted[right_index:])
+        return merged
+    
     if len(items) <= 1:
-        return items[:]
-    mid = len(items) // 2
-    left = merge_sort(items[:mid], key)
-    right = merge_sort(items[mid:], key)
-    merged = []
-    i = j = 0
-    while i < len(left) and j < len(right):
-        if key(left[i]) <= key(right[j]):
-            merged.append(left[i])
-            i += 1
-        else:
-            merged.append(right[j])
-            j += 1
-    merged.extend(left[i:])
-    merged.extend(right[j:])
-    return merged
+        return items[:] 
+    
+    middle = len(items) // 2
+    left_sorted = merge_sort(items[:middle], key)
+    right_sorted = merge_sort(items[middle:], key)
+    
+    return merge(left_sorted, right_sorted, key)
 
 
 def lower_bound(sorted_items, target, key=lambda x: x):
@@ -99,7 +110,15 @@ def lower_bound(sorted_items, target, key=lambda x: x):
     Example: [1, 3, 3, 5, 9] with target 3 -> 1,  target 4 -> 3,  target 10 -> 5
     Target: O(log n).  Keep two pointers lo, hi and halve the range each step.
     """
-    raise NotImplementedError("Part 2: lower_bound")
+    low = 0
+    high = len(sorted_items) - 1
+    while low <= high:
+        middle = (low + high) // 2
+        if key(sorted_items[middle]) < target:
+            low = middle + 1
+        else:
+            high = middle - 1
+    return low
 
 
 # =====================================================================
@@ -124,18 +143,59 @@ class MinHeap:
 
     def push(self, priority, item):
         """Add an item. Append at the end, then 'bubble up'. O(log n)."""
-        raise NotImplementedError("Part 3: MinHeap.push")
+        # A distinctive insertion counter that prevents comparisons between items.
+        entry = (priority, self._count, item)
+        self._count += 1
+        self._a.append(entry)
+
+        i = len(self._a) - 1
+        while i > 0:
+            parent = (i - 1) // 2
+            if self._a[parent][:2] <= self._a[i][:2]:  # Compare (priority, counter)
+                break
+            self._a[parent], self._a[i] = self._a[i], self._a[parent]
+            i = parent
 
     def peek(self):
         """Return (priority, item) with the smallest priority without removing it.
         Raise IndexError if the heap is empty. O(1)."""
-        raise NotImplementedError("Part 3: MinHeap.peek")
+        if not self._a:
+            raise IndexError("peek from an empty heap")
+        priority, _, item = self._a[0]
+        return priority, item
 
     def pop(self):
         """Remove and return (priority, item) with the smallest priority.
         Move the last entry to the top, then 'bubble down'.
         Raise IndexError if the heap is empty. O(log n)."""
-        raise NotImplementedError("Part 3: MinHeap.pop")
+        if not self._a:
+            raise IndexError("pop from an empty heap")
+
+        priority, _, item = self._a[0]
+        last = self._a.pop()  # Remove the last item
+
+        if self._a:
+            self._a[0] = last # Move the last item to the root
+            i = 0
+            size = len(self._a)
+
+            #Swap with the smaller child until the heap property is restored
+            while True:
+                smallest = i
+                left = 2 * i + 1
+                right = 2 * i + 2
+
+                if left < size and self._a[left][:2] < self._a[smallest][:2]:
+                    smallest = left
+                if right < size and self._a[right][:2] < self._a[smallest][:2]:
+                    smallest = right
+                if smallest == i:
+                    break
+
+                self._a[i], self._a[smallest] = self._a[smallest], self._a[i]
+                i = smallest
+
+        return priority, item
 
 
 # =====================================================================
@@ -154,7 +214,18 @@ def greedy_select(items, capacity):
     Return (chosen_ids, total_value, total_weight), chosen_ids in the order taken.
     Target: O(n log n).
     """
-    raise NotImplementedError("Part 4: greedy_select")
+    items_sorted = merge_sort(items, key=lambda x: - x["value"] / x["weight"]) #the negative ensures highest value/weight first
+    chosen_ids = []
+    total_value = 0
+    total_weight = 0
+    
+    for item in items_sorted:
+        if total_weight + item["weight"] <= capacity:
+            chosen_ids.append(item["id"])
+            total_value += item["value"]
+            total_weight += item["weight"]
+    return (chosen_ids, total_value, total_weight)
+
 
 
 # =====================================================================
@@ -172,7 +243,34 @@ def dp_select(items, capacity):
     Return (chosen_ids, total_value, total_weight). chosen_ids in the same order
     as the items list. Target: O(n * capacity) time.
     """
-    raise NotImplementedError("Part 5: dp_select")
+    n = len(items)
+    best = [[0] * (capacity + 1) for _ in range(n + 1)]
+
+    for i in range(1, n + 1):
+        item = items[i - 1]
+        w, v = item["weight"], item["value"]
+
+        for c in range(capacity + 1):
+            # Compare skipping this item vs taking it (if it fits)
+            best[i][c] = best[i - 1][c]  # Skip item
+            if w <= c:
+                best[i][c] = max(best[i][c], best[i - 1][c - w] + v)  # Take item
+
+    chosen_ids = []
+    total_weight = 0
+    c = capacity
+
+    # walk back to reconstruct the chosen items. Skip tiles.
+    for i in range(n, 0, -1):
+        if best[i][c] != best[i - 1][c]:  # This item was taken
+            item = items[i - 1]
+            chosen_ids.append(item["id"])
+            total_weight += item["weight"]
+            c -= item["weight"]
+
+    chosen_ids.reverse()  # Reverse to maintain original order
+    return chosen_ids, best[n][capacity], total_weight
+
 
 
 # =====================================================================
@@ -188,7 +286,25 @@ def bfs_reachable(graph, start, blocked_edge=None):
     Return a dict  node -> number of hops from start  for every reachable node
     (start itself has 0). Use collections.deque as the queue. Target: O(V + E).
     """
-    raise NotImplementedError("Part 6: bfs_reachable")
+
+    '''BFS is breadth-first search, exploring neighbors level by level. It keeps track of the number of hops from the start node to each reachable node.
+    '''
+
+    queue = deque([start]) #this is the BFS queue
+    visited = {start: 0} #these are the nodes we have reached and their hop counts
+    order = []
+
+    while queue:
+        node = queue.popleft()
+        order.append(node)
+        for neighbor, _ in graph.get(node, []):
+            if blocked_edge and (node, neighbor) == blocked_edge or (neighbor, node) == blocked_edge:
+                continue
+            if neighbor not in visited:
+                visited[neighbor] = visited[node] + 1
+                queue.append(neighbor)
+    return visited
+    
 
 
 def dijkstra(graph, start):
@@ -199,7 +315,23 @@ def dijkstra(graph, start):
       prev[node] : the node just before it on that path (prev[start] = None)
     Only reachable nodes appear in dist and prev. Target: O((V + E) log V).
     """
-    raise NotImplementedError("Part 6: dijkstra")
+    '''Dijkstra's algorithm finds the shortest paths from the start node to all reachable nodes.  It uses a priority queue (min-heap) to always expand the node with the smallest known distance.
+    '''
+    dist = {start: 0}
+    prev = {start: None}
+    heap = MinHeap()
+    heap.push(0, start) 
+    while heap:
+        d, node = heap.pop() #closest node with smallest distance
+        if d > dist[node]:
+            continue #stale entry in the heap, skip it
+        for neighbor, weight in graph.get(node, []): #relaxation
+            new_dist = dist[node] + weight
+            if neighbor not in dist or new_dist < dist[neighbor]:
+                dist[neighbor] = new_dist
+                prev[neighbor] = node
+                heap.push(new_dist, neighbor)
+    return dist, prev
 
 
 def path_to(prev, target):
@@ -224,7 +356,38 @@ def mst_kruskal(nodes, edges):
     in different components. Return (tree_edges, total_cost), tree_edges as
     (u, v, cost) in the order added. Target: O(E log E).
     """
-    raise NotImplementedError("Part 6: mst_kruskal")
+    '''kruskal's algorithm finds the minimum spanning tree of a graph. It sorts the edges by cost and adds them one by one, using union-find to avoid cycles. 
+    '''
+    edges = merge_sort(edges, key=lambda x: x[2])
+    parent = {node: node for node in nodes}
+    rank = {node: 0 for node in nodes}
+
+    def find(u):
+        if parent[u] != u:
+            parent[u] = find(parent[u])
+        return parent[u]
+
+    def union(u, v):
+        root_u = find(u)
+        root_v = find(v)
+        if root_u == root_v:
+            return False
+        if rank[root_u] > rank[root_v]:
+            parent[root_v] = root_u
+        elif rank[root_u] < rank[root_v]:
+            parent[root_u] = root_v
+        else:
+            parent[root_v] = root_u
+            rank[root_u] += 1
+        return True
+
+    tree_edges = []
+    total_cost = 0
+    for u, v, cost in edges:
+        if union(u, v):
+            tree_edges.append((u, v, cost))
+            total_cost += cost
+    return tree_edges, total_cost
 
 
 # =====================================================================
@@ -240,7 +403,35 @@ def kmp_search(text, pattern):
     2) scan the text once, never moving backwards in the text
     Target: O(n + m).  Do not use str.find, str.index, `in` on strings, or re.
     """
-    raise NotImplementedError("Part 7: kmp_search")
+    if not pattern:
+        return []
+
+    fail = [0] * len(pattern)
+    length = 0 # length of the previous longest prefix suffix
+
+    # Build the longest-prefix/suffix table (failure function)
+    for i in range(1, len(pattern)):
+        while length > 0 and pattern[i] != pattern[length]:
+            length = fail[length - 1]
+        if pattern[i] == pattern[length]:
+            length += 1
+        fail[i] = length
+
+    matches = []
+    j = 0 # index for pattern
+
+    # Scan the text without moving backwards
+    for i, char in enumerate(text):
+        while j > 0 and char != pattern[j]:
+            j = fail[j - 1]
+        if char == pattern[j]:
+            j += 1
+
+        if j == len(pattern):
+            matches.append(i - len(pattern) + 1)
+            j = fail[j - 1] # Prepare for the next potential match
+
+    return matches
 
 
 # =====================================================================
@@ -260,7 +451,21 @@ def tour_brute_force(start, stops, dist):
     (do not repeat start at the end). If stops is empty return ([start], 0).
     Target: O(n!) - only for about 9 stops or fewer.
     """
-    raise NotImplementedError("Part 8: tour_brute_force")
+
+    if not stops:
+        return [start], 0
+
+    best_order = None
+    best_cost = float("inf")
+
+    for perm in permutations(stops):
+        order = [start] + list(perm)
+        cost = tour_cost(order, dist)
+        if cost < best_cost:
+            best_order = order
+            best_cost = cost
+
+    return best_order, best_cost
 
 
 def tour_heuristic(start, stops, dist):
@@ -272,7 +477,30 @@ def tour_heuristic(start, stops, dist):
        reversal helps
     Return (order, cost) in the same format as tour_brute_force.
     """
-    raise NotImplementedError("Part 8: tour_heuristic")
+    if not stops:
+        return [start], 0
+
+    # nearest neighbor
+    unvisited = set(stops)
+    order = [start]
+    while unvisited:
+        last = order[-1]
+        next_stop = min(unvisited, key=lambda x: dist[last][x])
+        order.append(next_stop)
+        unvisited.remove(next_stop)
+
+    # 2-opt improvement
+    two_opt_improved = True
+    while two_opt_improved:
+        two_opt_improved = False
+        for start in range(1, len(order) - 1):
+            for end in range(start + 1, len(order)):
+                new_order = order[:start] + order[start:end+1][::-1] + order[end+1:]
+                if tour_cost(new_order, dist) < tour_cost(order, dist):
+                    order = new_order
+                    two_opt_improved = True
+
+    return order, tour_cost(order, dist)
 
 
 # =====================================================================

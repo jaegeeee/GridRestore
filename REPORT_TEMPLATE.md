@@ -3,10 +3,11 @@
 Export this file as a PDF named `Report_<Theme>_<LastName1>_<LastName2>.pdf` and submit it on Canvas.
 
 ## 1. Team and project
-- Project option: GridRestore / ShipSmart / BloodLink
-- Student A (Parts 1, 2, 3, 7):
-- Student B (Parts 4, 5, 6):
+- Project option: GridRestore
+- Student A (Parts 1, 3, 5, 7): Eric Kim
+- Student B (Parts 2, 4, 6, 8): Jerry Gutierrez
 - Why we chose this project (2-3 sentences):
+    1. GridRestore - We chose this one because the concept of the GridRestore seems more unique and different than BloodLink & ShipSmart.   
 
 ## 2. Links
 - Live app (Streamlit Community Cloud): https://

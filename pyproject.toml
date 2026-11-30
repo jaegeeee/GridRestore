@@ -1,0 +1,22 @@
+[project]
+name = "gridrestore"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Jerry", email = "116386113+jaegeeee@users.noreply.github.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "altair>=6.3.0",
+    "pandas>=3.1.1",
+    "pytest>=9.2.0",
+    "streamlit>=1.40",
+]
+
+[project.scripts]
+gridrestore = "gridrestore:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
